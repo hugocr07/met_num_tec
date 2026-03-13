@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Método de Bisección — Visualización Interactiva</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0f1a;
+    --surface: #141828;
+    --surface2: #1a2035;
+    --border: #2a3150;
+    --text: #e0e4f0;
+    --text-dim: #8890a8;
+    --accent: #00e5a0;
+    --accent-glow: rgba(0,229,160,0.15);
+    --red: #ff5c7c;
+    --blue: #5c9cff;
+    --yellow: #ffcf5c;
+    --orange: #ff8c5c;
+    --purple: #b06cff;
+    --fn-color: #00e5a0;
+    --grid-color: rgba(255,255,255,0.04);
+    --radius: 12px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .app-header {
+    text-align: center;
+    padding: 24px 16px 8px;
+    position: relative;
+  }
+  .app-header h1 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(1.3rem, 4vw, 1.8rem);
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+  .app-header p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 4px;
+  }
+
+  .main-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* INPUT PANEL */
+  .input-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .input-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .input-group.full { grid-column: 1 / -1; }
+  .input-group label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .input-group input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-group input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+  .btn {
+    flex: 1;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.25s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #00b88a);
+    color: var(--bg);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 20px var(--accent-glow); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-step {
+    background: linear-gradient(135deg, var(--blue), var(--purple));
+    color: #fff;
+  }
+  .btn-step:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(92,156,255,0.2); }
+  .btn-step:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  /* GRAPH */
+  .graph-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    position: relative;
+  }
+  .graph-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .graph-toolbar .step-info {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--yellow);
+  }
+  .graph-toolbar .zoom-info {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 340px;
+    cursor: crosshair;
+  }
+
+  .legend {
+    display: flex;
+    gap: 14px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* TABLE */
+  .table-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .table-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .table-header h3 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--accent);
+  }
+  .table-header .result-badge {
+    font-size: 0.75rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: var(--accent-glow);
+    color: var(--accent);
+    font-weight: 600;
+    display: none;
+  }
+  .table-wrapper {
+    overflow-x: auto;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+  }
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  th {
+    background: var(--surface2);
+    color: var(--text-dim);
+    padding: 8px 10px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 7px 10px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+    transition: background 0.3s;
+  }
+  tr.highlight td { background: rgba(0,229,160,0.08); }
+  tr.active td {
+    background: rgba(0,229,160,0.15);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  td.neg { color: var(--red); }
+  td.pos { color: var(--blue); }
+  td.zero { color: var(--accent); }
+  td.error-val { color: var(--yellow); }
+
+  /* EXPLANATION */
+  .explanation {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--text-dim);
+    display: none;
+  }
+  .explanation.visible { display: block; }
+  .explanation strong { color: var(--accent); }
+  .explanation .math {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--yellow);
+    font-size: 0.8rem;
+  }
+
+  /* DESKTOP LAYOUT */
+  @media (min-width: 768px) {
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 12px;
+    }
+    canvas { height: 420px; }
+    .input-panel {
+      grid-template-columns: 1fr;
+    }
+    .input-row { grid-template-columns: repeat(4, 1fr); }
+    .btn-row { grid-column: 1 / -1; }
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ANIM */
+  @keyframes fadeIn {
+    from { opacity:0; transform: translateY(6px); }
+    to { opacity:1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeIn 0.35s ease-out forwards; }
+
+  .examples-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+  }
+  .example-chip {
+    font-size: 0.72rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--bg);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    transition: all 0.2s;
+  }
+  .example-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .convergence-bar {
+    height: 4px;
+    background: var(--bg);
+    border-radius: 2px;
+    margin: 8px 14px;
+    overflow: hidden;
+  }
+  .convergence-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--blue));
+    border-radius: 2px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>⟨ Método de Bisección ⟩</h1>
+  <p>Visualización interactiva paso a paso</p>
+</div>
+
+<div class="main-container">
+  <!-- INPUT -->
+  <div class="input-panel">
+    <div class="input-group full">
+      <label>f(x) — función</label>
+      <input type="text" id="fnInput" value="x^3 - x - 2" placeholder="Ej: x^3 - x - 2">
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>a (izquierda)</label>
+        <input type="number" id="aInput" value="1" step="any">
+      </div>
+      <div class="input-group">
+        <label>b (derecha)</label>
+        <input type="number" id="bInput" value="2" step="any">
+      </div>
+      <div class="input-group">
+        <label>Tolerancia</label>
+        <input type="number" id="tolInput" value="0.001" step="any">
+      </div>
+      <div class="input-group">
+        <label>Máx. iteraciones</label>
+        <input type="number" id="maxInput" value="30" step="1">
+      </div>
+    </div>
+    <div class="examples-bar">
+      <span style="font-size:0.72rem;color:var(--text-dim);align-self:center;">Ejemplos:</span>
+      <button class="example-chip" onclick="loadExample('x^3-x-2',1,2)">x³−x−2</button>
+      <button class="example-chip" onclick="loadExample('cos(x)-x',0,1)">cos(x)−x</button>
+      <button class="example-chip" onclick="loadExample('exp(x)-3',0,2)">eˣ−3</button>
+      <button class="example-chip" onclick="loadExample('x^2-2',1,2)">x²−2 (√2)</button>
+      <button class="example-chip" onclick="loadExample('sin(x)-0.5',0,PI)">sin(x)−0.5</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runAll()">▶ Ejecutar todo</button>
+      <button class="btn btn-step" id="btnStep" onclick="nextStep()" disabled>→ Paso a paso</button>
+      <button class="btn btn-secondary" onclick="resetAll()">↺ Reiniciar</button>
+    </div>
+  </div>
+
+  <!-- CONTENT GRID -->
+  <div class="content-grid">
+    <!-- GRAPH -->
+    <div>
+      <div class="graph-section">
+        <div class="graph-toolbar">
+          <span class="step-info" id="stepInfo">Ingrese f(x) y presione ejecutar</span>
+          <span class="zoom-info" id="zoomInfo"></span>
+        </div>
+        <canvas id="graphCanvas"></canvas>
+        <div class="convergence-bar"><div class="convergence-fill" id="convergenceFill"></div></div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--fn-color)"></div>f(x)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>a (izq)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>b (der)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div>c (punto medio)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--purple);border:2px dashed var(--purple)"></div>Intervalo</div>
+        </div>
+      </div>
+      <div class="explanation" id="explanation"></div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-section">
+      <div class="table-header">
+        <h3>Tabla de Iteraciones</h3>
+        <span class="result-badge" id="resultBadge">Convergió</span>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>n</th>
+              <th>a</th>
+              <th>b</th>
+              <th>c</th>
+              <th>f(c)</th>
+              <th>|b−a|</th>
+              <th>Tol</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== PARSER ====================
+function parseFunction(expr) {
+  let s = expr.replace(/\s+/g,'');
+  // Replace common math
+  s = s.replace(/\^/g,'**');
+  s = s.replace(/PI/gi,'Math.PI');
+  s = s.replace(/E(?![xX])/g,'Math.E');
+  s = s.replace(/sin\(/g,'Math.sin(');
+  s = s.replace(/cos\(/g,'Math.cos(');
+  s = s.replace(/tan\(/g,'Math.tan(');
+  s = s.replace(/log\(/g,'Math.log(');
+  s = s.replace(/ln\(/g,'Math.log(');
+  s = s.replace(/exp\(/g,'Math.exp(');
+  s = s.replace(/sqrt\(/g,'Math.sqrt(');
+  s = s.replace(/abs\(/g,'Math.abs(');
+  // Handle implicit multiplication: 2x, 3sin, etc.
+  s = s.replace(/(\d)(x)/g,'$1*$2');
+  s = s.replace(/(\d)(Math\.)/g,'$1*$2');
+  s = s.replace(/(x)(Math\.)/g,'$1*$2');
+  s = s.replace(/(x)\(/g,'$1*(');
+  s = s.replace(/\)(x)/g,')*$1');
+  s = s.replace(/(\))\(/g,'$1*(');
+  return new Function('x', 'return ' + s + ';');
+}
+
+// ==================== STATE ====================
+let f = null;
+let steps = [];
+let currentStep = -1;
+let animating = false;
+
+const canvas = document.getElementById('graphCanvas');
+const ctx = canvas.getContext('2d');
+
+// ==================== EXAMPLES ====================
+function loadExample(fn, a, b) {
+  document.getElementById('fnInput').value = fn;
+  document.getElementById('aInput').value = a;
+  document.getElementById('bInput').value = b;
+  resetAll();
+}
+
+// ==================== BISECTION ====================
+function computeBisection() {
+  const expr = document.getElementById('fnInput').value;
+  const a0 = parseFloat(document.getElementById('aInput').value);
+  const b0 = parseFloat(document.getElementById('bInput').value);
+  const tol = parseFloat(document.getElementById('tolInput').value);
+  const maxIter = parseInt(document.getElementById('maxInput').value);
+
+  try {
+    f = parseFunction(expr);
+    f(0); // test
+  } catch(e) {
+    alert('Error en la función: ' + e.message);
+    return false;
+  }
+
+  const fa0 = f(a0), fb0 = f(b0);
+  if (fa0 * fb0 > 0) {
+    alert('f(a) y f(b) deben tener signos opuestos.\nf(' + a0 + ') = ' + fa0.toFixed(6) + '\nf(' + b0 + ') = ' + fb0.toFixed(6));
+    return false;
+  }
+
+  steps = [];
+  let a = a0, b = b0;
+  for (let i = 0; i < maxIter; i++) {
+    const c = (a + b) / 2;
+    const fc = f(c);
+    const fa = f(a);
+    const error = Math.abs(b - a);
+
+    steps.push({ n: i+1, a, b, c, fa, fc, fb: f(b), error, tol });
+
+    if (Math.abs(fc) < 1e-15 || error / 2 < tol) break;
+
+    if (fa * fc < 0) {
+      b = c;
+    } else {
+      a = c;
+    }
+  }
+  return true;
+}
+
+// ==================== CANVAS ====================
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function drawGraph(stepIdx) {
+  resizeCanvas();
+  const W = canvas.getBoundingClientRect().width;
+  const H = canvas.getBoundingClientRect().height;
+  const pad = { top: 20, right: 20, bottom: 35, left: 50 };
+  const gW = W - pad.left - pad.right;
+  const gH = H - pad.top - pad.bottom;
+
+  // Determine view bounds with zoom
+  let xMin, xMax;
+  const a0 = parseFloat(document.getElementById('aInput').value);
+  const b0 = parseFloat(document.getElementById('bInput').value);
+  const margin = (b0 - a0) * 0.3;
+
+  if (stepIdx < 0) {
+    xMin = a0 - margin;
+    xMax = b0 + margin;
+  } else {
+    const s = steps[stepIdx];
+    const span = s.b - s.a;
+    // Smooth zoom: interpolate between original and zoomed view
+    const zoomFactor = Math.min(stepIdx / Math.max(steps.length - 1, 1), 0.85);
+    const targetPad = span * 1.5;
+    const center = (s.a + s.b) / 2;
+
+    const origXMin = a0 - margin;
+    const origXMax = b0 + margin;
+    const zoomedXMin = center - targetPad;
+    const zoomedXMax = center + targetPad;
+
+    xMin = origXMin + (zoomedXMin - origXMin) * zoomFactor;
+    xMax = origXMax + (zoomedXMax - origXMax) * zoomFactor;
+
+    // Ensure reasonable bounds
+    if (xMax - xMin < 1e-10) {
+      xMin = center - 0.001;
+      xMax = center + 0.001;
+    }
+  }
+
+  // Compute y range by sampling
+  let yMin = Infinity, yMax = -Infinity;
+  const samples = 500;
+  for (let i = 0; i <= samples; i++) {
+    const x = xMin + (xMax - xMin) * i / samples;
+    try {
+      const y = f(x);
+      if (isFinite(y)) {
+        yMin = Math.min(yMin, y);
+        yMax = Math.max(yMax, y);
+      }
+    } catch(e) {}
+  }
+  const yPad = (yMax - yMin) * 0.15 || 1;
+  yMin -= yPad;
+  yMax += yPad;
+
+  function toScreen(x, y) {
+    return [
+      pad.left + (x - xMin) / (xMax - xMin) * gW,
+      pad.top + (1 - (y - yMin) / (yMax - yMin)) * gH
+    ];
+  }
+
+  // Clear
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 0.5;
+  const xTicks = niceScale(xMin, xMax, 8);
+  const yTicks = niceScale(yMin, yMax, 6);
+  ctx.font = '10px JetBrains Mono';
+  ctx.fillStyle = '#555';
+  ctx.textAlign = 'center';
+
+  xTicks.forEach(xv => {
+    const [sx] = toScreen(xv, 0);
+    ctx.beginPath();
+    ctx.moveTo(sx, pad.top);
+    ctx.lineTo(sx, H - pad.bottom);
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.stroke();
+    ctx.fillText(formatTick(xv), sx, H - pad.bottom + 14);
+  });
+
+  ctx.textAlign = 'right';
+  yTicks.forEach(yv => {
+    const [, sy] = toScreen(0, yv);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, sy);
+    ctx.lineTo(W - pad.right, sy);
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.stroke();
+    ctx.fillText(formatTick(yv), pad.left - 6, sy + 3);
+  });
+
+  // Y=0 axis
+  if (yMin <= 0 && yMax >= 0) {
+    const [, y0] = toScreen(0, 0);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y0);
+    ctx.lineTo(W - pad.right, y0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Interval shading for current step
+  if (stepIdx >= 0) {
+    const s = steps[stepIdx];
+    const [sx1] = toScreen(s.a, 0);
+    const [sx2] = toScreen(s.b, 0);
+    ctx.fillStyle = 'rgba(176,108,255,0.06)';
+    ctx.fillRect(sx1, pad.top, sx2 - sx1, gH);
+
+    // Vertical lines for a and b
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 1.5;
+
+    ctx.strokeStyle = '#ff5c7c';
+    ctx.beginPath();
+    ctx.moveTo(sx1, pad.top);
+    ctx.lineTo(sx1, H - pad.bottom);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#5c9cff';
+    ctx.beginPath();
+    ctx.moveTo(sx2, pad.top);
+    ctx.lineTo(sx2, H - pad.bottom);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+
+    // Midpoint c
+    const [cx, cy] = toScreen(s.c, s.fc);
+    const [cx0] = toScreen(s.c, 0);
+
+    ctx.strokeStyle = 'rgba(255,207,92,0.5)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(cx0, pad.top);
+    ctx.lineTo(cx0, H - pad.bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Point c on curve
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffcf5c';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Labels
+    ctx.font = '600 11px JetBrains Mono';
+    ctx.fillStyle = '#ff5c7c';
+    ctx.textAlign = 'center';
+    ctx.fillText('a', sx1, H - pad.bottom + 26);
+    ctx.fillStyle = '#5c9cff';
+    ctx.fillText('b', sx2, H - pad.bottom + 26);
+    ctx.fillStyle = '#ffcf5c';
+    ctx.fillText('c', cx0, pad.top - 6);
+  }
+
+  // Draw function
+  ctx.beginPath();
+  ctx.strokeStyle = '#00e5a0';
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = 'rgba(0,229,160,0.3)';
+  ctx.shadowBlur = 8;
+  let started = false;
+  for (let i = 0; i <= samples; i++) {
+    const x = xMin + (xMax - xMin) * i / samples;
+    try {
+      const y = f(x);
+      if (!isFinite(y)) { started = false; continue; }
+      const [sx, sy] = toScreen(x, y);
+      if (sy < -100 || sy > H + 100) { started = false; continue; }
+      if (!started) { ctx.moveTo(sx, sy); started = true; }
+      else ctx.lineTo(sx, sy);
+    } catch(e) { started = false; }
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function niceScale(min, max, ticks) {
+  const range = max - min;
+  const rough = range / ticks;
+  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+  const residual = rough / mag;
+  let nice;
+  if (residual <= 1.5) nice = 1;
+  else if (residual <= 3) nice = 2;
+  else if (residual <= 7) nice = 5;
+  else nice = 10;
+  const step = nice * mag;
+  const start = Math.ceil(min / step) * step;
+  const result = [];
+  for (let v = start; v <= max + step * 0.01; v += step) {
+    result.push(v);
+  }
+  return result;
+}
+
+function formatTick(v) {
+  if (Math.abs(v) < 1e-12) return '0';
+  if (Math.abs(v) >= 100 || (Math.abs(v) < 0.01 && Math.abs(v) > 0)) return v.toExponential(1);
+  const s = v.toPrecision(4);
+  return parseFloat(s).toString();
+}
+
+// ==================== TABLE ====================
+function updateTable(upToStep) {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  const tol = parseFloat(document.getElementById('tolInput').value);
+
+  for (let i = 0; i <= upToStep && i < steps.length; i++) {
+    const s = steps[i];
+    const tr = document.createElement('tr');
+    if (i === upToStep) tr.className = 'active';
+    else tr.className = 'highlight';
+
+    const fcClass = Math.abs(s.fc) < 1e-15 ? 'zero' : s.fc < 0 ? 'neg' : 'pos';
+    const errClass = s.error / 2 < tol ? 'zero' : 'error-val';
+
+    tr.innerHTML = `
+      <td>${s.n}</td>
+      <td>${s.a.toFixed(8)}</td>
+      <td>${s.b.toFixed(8)}</td>
+      <td>${s.c.toFixed(8)}</td>
+      <td class="${fcClass}">${s.fc.toExponential(4)}</td>
+      <td class="${errClass}">${(s.error/2).toExponential(4)}</td>
+      <td>${tol}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  // Scroll to bottom
+  const wrapper = tbody.closest('.table-wrapper');
+  wrapper.scrollTop = wrapper.scrollHeight;
+}
+
+// ==================== EXPLANATION ====================
+function showExplanation(stepIdx) {
+  const el = document.getElementById('explanation');
+  if (stepIdx < 0) { el.classList.remove('visible'); return; }
+
+  const s = steps[stepIdx];
+  const tol = parseFloat(document.getElementById('tolInput').value);
+  const signA = s.fa >= 0 ? '+' : '−';
+  const signC = s.fc >= 0 ? '+' : '−';
+  const converged = s.error / 2 < tol || Math.abs(s.fc) < 1e-15;
+
+  let html = `<strong>Iteración ${s.n}:</strong> `;
+  html += `Intervalo <span class="math">[${s.a.toFixed(6)}, ${s.b.toFixed(6)}]</span>. `;
+  html += `Punto medio: <span class="math">c = ${s.c.toFixed(8)}</span>, `;
+  html += `<span class="math">f(c) = ${s.fc.toExponential(4)}</span>. `;
+
+  if (!converged && stepIdx < steps.length - 1) {
+    if (s.fa * s.fc < 0) {
+      html += `Como <span class="math">f(a)</span> (${signA}) y <span class="math">f(c)</span> (${signC}) tienen signos opuestos, la raíz está en <span class="math">[a, c]</span>. Se actualiza <span class="math">b ← c</span>.`;
+    } else {
+      html += `Como <span class="math">f(a)</span> (${signA}) y <span class="math">f(c)</span> (${signC}) tienen el mismo signo, la raíz está en <span class="math">[c, b]</span>. Se actualiza <span class="math">a ← c</span>.`;
+    }
+    html += ` Error: <span class="math">${(s.error/2).toExponential(4)}</span> > <span class="math">${tol}</span>, continuamos.`;
+  } else {
+    html += ` <strong>¡Convergencia alcanzada!</strong> Error <span class="math">${(s.error/2).toExponential(4)}</span> < tolerancia <span class="math">${tol}</span>.`;
+    html += ` La raíz aproximada es <span class="math">x ≈ ${s.c.toFixed(10)}</span>.`;
+  }
+
+  el.innerHTML = html;
+  el.classList.add('visible');
+}
+
+// ==================== CONTROLS ====================
+function runAll() {
+  if (!computeBisection()) return;
+  currentStep = steps.length - 1;
+
+  animateSteps(0);
+}
+
+function animateSteps(from) {
+  if (from > currentStep) {
+    finalize();
+    return;
+  }
+  animating = true;
+  document.getElementById('btnStep').disabled = true;
+
+  const delay = Math.max(80, 400 - from * 15);
+
+  updateTable(from);
+  drawGraph(from);
+  updateStepInfo(from);
+  showExplanation(from);
+  updateConvergence(from);
+
+  setTimeout(() => animateSteps(from + 1), delay);
+}
+
+function finalize() {
+  animating = false;
+  const s = steps[steps.length - 1];
+  const badge = document.getElementById('resultBadge');
+  badge.textContent = `Raíz ≈ ${s.c.toFixed(8)}`;
+  badge.style.display = 'inline-block';
+}
+
+function nextStep() {
+  if (currentStep === -1) {
+    // First step: compute
+    if (!computeBisection()) return;
+    currentStep = 0;
+  } else {
+    if (currentStep >= steps.length - 1) return;
+    currentStep++;
+  }
+
+  updateTable(currentStep);
+  drawGraph(currentStep);
+  updateStepInfo(currentStep);
+  showExplanation(currentStep);
+  updateConvergence(currentStep);
+
+  if (currentStep >= steps.length - 1) {
+    document.getElementById('btnStep').disabled = true;
+    finalize();
+  }
+}
+
+function resetAll() {
+  steps = [];
+  currentStep = -1;
+  animating = false;
+  document.getElementById('tableBody').innerHTML = '';
+  document.getElementById('stepInfo').textContent = 'Ingrese f(x) y presione ejecutar';
+  document.getElementById('zoomInfo').textContent = '';
+  document.getElementById('resultBadge').style.display = 'none';
+  document.getElementById('explanation').classList.remove('visible');
+  document.getElementById('convergenceFill').style.width = '0%';
+  document.getElementById('btnStep').disabled = false;
+
+  // Try to draw initial function
+  try {
+    f = parseFunction(document.getElementById('fnInput').value);
+    f(0);
+    drawGraph(-1);
+  } catch(e) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+function updateStepInfo(idx) {
+  const info = document.getElementById('stepInfo');
+  const zoom = document.getElementById('zoomInfo');
+
+  if (idx < 0) {
+    info.textContent = 'Listo para iniciar';
+    zoom.textContent = '';
+    return;
+  }
+  const s = steps[idx];
+  info.textContent = `Iteración ${s.n} / ${steps.length}  •  c = ${s.c.toFixed(8)}`;
+  const a0 = parseFloat(document.getElementById('aInput').value);
+  const b0 = parseFloat(document.getElementById('bInput').value);
+  const origSpan = b0 - a0;
+  const curSpan = s.b - s.a;
+  const zoomLevel = (origSpan / curSpan).toFixed(1);
+  zoom.textContent = `Zoom: ${zoomLevel}x`;
+}
+
+function updateConvergence(idx) {
+  const pct = Math.min(100, ((idx + 1) / steps.length) * 100);
+  document.getElementById('convergenceFill').style.width = pct + '%';
+}
+
+// ==================== INIT ====================
+window.addEventListener('resize', () => {
+  if (steps.length > 0 && currentStep >= 0) drawGraph(currentStep);
+  else if (f) drawGraph(-1);
+});
+
+// Enable step-by-step on input change
+document.querySelectorAll('.input-panel input').forEach(inp => {
+  inp.addEventListener('input', () => {
+    document.getElementById('btnStep').disabled = false;
+    document.getElementById('resultBadge').style.display = 'none';
+  });
+});
+
+// Init
+resetAll();
+</script>
+</body>
+</html>
